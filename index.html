@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nota Pertamina - Editable + Print</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #1a1a1a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: "Courier New", Courier, monospace;
+      padding: 20px;
+    }
+
+    .receipt {
+      background: #ffffff;
+      width: 340px;
+      padding: 18px 16px 22px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+      position: relative;
+      line-height: 1.4;
+      color: #111111;
+      font-size: 13.5px;
+    }
+
+    /* Logo Pertamina */
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 0;
+      line-height: 0;
+    }
+
+    .logo-svg {
+      width: 80px;
+      height: 20px;
+      display: block;
+      margin: 0 auto;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    .center { text-align: center; }
+
+    .station-code {
+      font-size: 13.5px;
+      margin: 0 0 1px;
+      line-height: 1.1;
+    }
+
+    .station-name { font-size: 13px; }
+
+    .station-addr {
+      font-size: 12.5px;
+      margin-bottom: 0;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 3px 0;
+      gap: 8px;
+    }
+
+    .dashed {
+      border-top: 1px dashed #444444;
+      margin: 9px 0;
+    }
+
+    input[type="text"],
+    select {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 13.5px;
+      border: none;
+      border-bottom: 1px solid #cccccc;
+      background: transparent;
+      color: #111111;
+      padding: 1px 3px;
+      outline: none;
+      width: 100%;
+    }
+
+    input:focus,
+    select:focus {
+      border-bottom: 1.5px solid #00a651;
+    }
+
+    select {
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 4px center;
+      padding-right: 16px;
+    }
+
+    .item {
+      display: flex;
+      align-items: center;
+      margin: 3px 0;
+      gap: 0;
+    }
+
+    .item .label {
+      white-space: nowrap;
+      width: 90px;
+      flex-shrink: 0;
+    }
+
+    .item .colon {
+      width: auto;
+      padding-right: 2px;
+      flex-shrink: 0;
+    }
+
+    .item input,
+    .item select {
+      flex: 1;
+      padding-left: 0;
+    }
+
+    .item-waktu {
+      display: flex;
+      align-items: center;
+      margin: 3px 0;
+      gap: 0;
+    }
+
+    .item-waktu .label {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .item-waktu input {
+      flex: 1;
+      padding-left: 2px;
+    }
+
+    .cash-row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      margin: 6px 0 2px;
+      gap: 4px;
+    }
+
+    .cash-row input {
+      width: 100%;
+      text-align: right;
+    }
+
+    .editable-bottom { margin-top: 2px; }
+    .editable-bottom .item { margin: 7px 0; }
+
+    /* efek kertas thermal */
+    .receipt::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.012) 2px,
+        rgba(0, 0, 0, 0.012) 4px
+      );
+      pointer-events: none;
+    }
+
+    /* Tombol aksi */
+    .action-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 9px;
+      border: none;
+      font-family: "Courier New", monospace;
+      font-size: 13px;
+      cursor: pointer;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+
+    .btn-calc {
+      background: #00a651;
+      color: white;
+    }
+    .btn-calc:hover { background: #008f45; }
+
+    .btn-print {
+      background: #1a73e8;
+      color: white;
+    }
+    .btn-print:hover { background: #1557b0; }
+
+    .btn-bluetooth {
+      background: #5f6368;
+      color: white;
+    }
+    .btn-bluetooth:hover { background: #3c4043; }
+
+    /* Notifikasi Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #222;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      z-index: 9999;
+      max-width: 90%;
+      text-align: center;
+      display: none;
+    }
+
+    .toast.show { display: block; }
+    .toast.success { background: #00a651; }
+    .toast.error { background: #d93025; }
+
+    /* ===================== PRINT STYLE ===================== */
+    @page {
+      size: 80mm auto;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: white;
+        padding: 0;
+        margin: 0;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .receipt {
+        box-shadow: none;
+        width: 80mm;
+        padding: 5mm;
+        margin: 0 auto;
+      }
+
+      .logo {
+        display: flex !important;
+        justify-content: center !important;
+        visibility: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 0 !important;
+      }
+
+      .logo-svg {
+        display: block !important;
+        visibility: visible !important;
+        width: 24mm !important;
+        height: 6mm !important;
+        margin: 0 auto !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .receipt::after { display: none; }
+
+      .action-buttons,
+      .toast { display: none !important; }
+
+      input, select {
+        border: none !important;
+        background: transparent !important;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+
+      input::placeholder {
+        color: transparent;
+      }
+
+      select {
+        background-image: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt" id="nota">
+    <!-- Logo -->
+    <div class="logo">
+      <svg class="logo-svg" viewBox="0 0 260 65" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Pertamina">
+        <!-- Merah (Atas) -->
+        <path d="M 38 10 L 60 10 L 76 28 L 54 28 Z" fill="#ed1c24"/>
+        <!-- Biru (Bawah Kiri) -->
+        <path d="M 24 31 L 47 31 L 31 55 L 8 55 Z" fill="#0066b3"/>
+        <!-- Hijau (Bawah Kanan) -->
+        <path d="M 50 31 L 73 31 L 58 49 L 36 49 Z" fill="#8dc63f"/>
+        <!-- Teks PERTAMINA -->
+        <text x="86" y="47" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="29" letter-spacing="-0.5" fill="#000000">PERTAMINA</text>
+      </svg>
+    </div>
+
+    <div class="center station-code">4458115</div>
+    <div class="center station-name">SPBU DS. NGABENREJO</div>
+    <div class="center station-addr">DS. NGABENREJO KEC. GROBOGAN</div>
+
+    <!-- Shift & No Transaksi -->
+    <div class="row">
+      <div style="display: flex; align-items: center; gap: 4px;">
+        <span>Shift:</span>
+        <input type="text" id="shift" value="2" style="width: 30px; text-align: center;">
+      </div>
+      <div style="display: flex; align-items: center; gap: 4px;">
+        <span>No. Trans:</span>
+        <input type="text" id="noTrans" value="6225863" style="width: 80px;">
+      </div>
+    </div>
+
+    <!-- Waktu & Tanggal -->
+    <div class="item-waktu">
+      <span class="label">Waktu:</span>
+      <input type="text" id="waktu" value="29/12/2026 14:16:00" placeholder="DD/MM/YYYY HH:MM:SS">
+    </div>
+
+    <div class="dashed"></div>
+
+    <!-- Pulau / Pompa -->
+    <div class="item">
+      <span class="label">Pulau/Pompa</span>
+      <span class="colon">:</span>
+      <select id="pompa">
+        <option value="5">5</option>
+        <option value="6">6</option>
+        <option value="7" selected>7</option>
+        <option value="8">8</option>
+      </select>
+    </div>
+
+    <!-- Nama Produk -->
+    <div class="item">
+      <span class="label">Nama Produk</span>
+      <span class="colon">:</span>
+      <select id="produk">
+        <option value="PERTAMAX" selected>PERTAMAX</option>
+        <option value="PERTAMINADEX">PERTAMINADEX</option>
+        <option value="PERTAMAX TURBO">PERTAMAX TURBO</option>
+      </select>
+    </div>
+
+    <!-- Harga / Liter -->
+    <div class="item">
+      <span class="label">Harga/Liter</span>
+      <span class="colon">:</span>
+      <input type="text" id="harga" value="Rp. 15.950" oninput="formatRupiah(this)">
+    </div>
+
+    <!-- Volume -->
+    <div class="item">
+      <span class="label">Volume</span>
+      <span class="colon">:</span>
+      <input type="text" id="volume" value="(L) 1.25">
+    </div>
+
+    <!-- Total Harga -->
+    <div class="item">
+      <span class="label">Total Harga</span>
+      <span class="colon">:</span>
+      <input type="text" id="total" value="Rp. 20.000" oninput="formatRupiah(this); syncCashFromTotal();">
+    </div>
+
+    <!-- Operator -->
+    <div class="item">
+      <span class="label">Operator</span>
+      <span class="colon">:</span>
+      <input type="text" id="operator" value="RISKA FIYANING">
+    </div>
+
+    <div class="dashed"></div>
+
+    <!-- CASH -->
+    <div class="cash-row">
+      <span>CASH</span>
+      <input type="text" id="cash" value="20.000" oninput="formatNumber(this)">
+    </div>
+
+    <div class="dashed"></div>
+
+    <!-- Plat & Odometer -->
+    <div class="editable-bottom">
+      <div class="item">
+        <span class="label">No. plat</span>
+        <span class="colon">:</span>
+        <input type="text" id="plat" placeholder="................" maxlength="15">
+      </div>
+      <div class="item">
+        <span class="label">Odometer</span>
+        <span class="colon">:</span>
+        <input type="text" id="odometer" placeholder="................" maxlength="12">
+      </div>
+    </div>
+
+    <!-- Tombol Aksi -->
+    <div class="action-buttons">
+      <button type="button" class="btn btn-calc" onclick="hitungTotal()">Hitung Total Otomatis</button>
+      <button type="button" class="btn btn-print" onclick="printManual()">Print Manual</button>
+      <button type="button" class="btn btn-bluetooth" onclick="printBluetooth()">Print via Bluetooth</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    function showToast(msg, type = "") {
+      var toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.className = "toast show" + (type ? " " + type : "");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(function () {
+        toast.className = "toast";
+      }, 3500);
+    }
+
+    function formatNumber(el) {
+      var val = el.value.replace(/[^\d]/g, "");
+      el.value = val ? Number(val).toLocaleString("id-ID") : "";
+    }
+
+    function formatRupiah(el) {
+      var val = el.value.replace(/[^\d]/g, "");
+      el.value = val ? "Rp. " + Number(val).toLocaleString("id-ID") : "";
+    }
+
+    function syncCashFromTotal() {
+      var totalStr = document.getElementById("total").value.replace(/[^\d]/g, "");
+      document.getElementById("cash").value = totalStr ? Number(totalStr).toLocaleString("id-ID") : "";
+    }
+
+    function hitungTotal() {
+      var hargaStr = document.getElementById("harga").value.replace(/[^\d]/g, "");
+      var harga = parseFloat(hargaStr) || 0;
+
+      var rawVol = document.getElementById("volume").value.replace(",", ".");
+      var volMatch = rawVol.match(/\d+(\.\d+)?/);
+      var volume = volMatch ? parseFloat(volMatch[0]) : 0;
+
+      var total = Math.round(harga * volume);
+
+      document.getElementById("total").value = "Rp. " + total.toLocaleString("id-ID");
+      document.getElementById("cash").value = total.toLocaleString("id-ID");
+      showToast("Total otomatis diperbarui!", "success");
+    }
+
+    document.getElementById("produk").addEventListener("change", function () {
+      var hargaMap = {
+        "PERTAMAX": 15950,
+        "PERTAMINADEX": 15100,
+        "PERTAMAX TURBO": 14400
+      };
+      var harga = hargaMap[this.value] || 15950;
+      document.getElementById("harga").value = "Rp. " + harga.toLocaleString("id-ID");
+      hitungTotal();
+    });
+
+    // ===================== PRINT FUNCTIONS =====================
+    function printManual() {
+      window.print();
+    }
+
+    function getLogoEscPosBytes() {
+      try {
+        var canvas = document.createElement("canvas");
+        canvas.width = 384;
+        canvas.height = 40;
+        var ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        var scale = 0.6;
+        var offsetX = Math.round((canvas.width - 260 * scale) / 2);
+        var offsetY = 0;
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = "#000000";
+        // Merah (Atas)
+        ctx.beginPath();
+        ctx.moveTo(38, 10); ctx.lineTo(60, 10); ctx.lineTo(76, 28); ctx.lineTo(54, 28);
+        ctx.closePath(); ctx.fill();
+        // Biru (Bawah Kiri)
+        ctx.beginPath();
+        ctx.moveTo(24, 31); ctx.lineTo(47, 31); ctx.lineTo(31, 55); ctx.lineTo(8, 55);
+        ctx.closePath(); ctx.fill();
+        // Hijau (Bawah Kanan)
+        ctx.beginPath();
+        ctx.moveTo(50, 31); ctx.lineTo(73, 31); ctx.lineTo(58, 49); ctx.lineTo(36, 49);
+        ctx.closePath(); ctx.fill();
+
+        // Teks PERTAMINA
+        ctx.font = "900 29px 'Arial Black', Arial, sans-serif";
+        ctx.fillText("PERTAMINA", 86, 47);
+        ctx.restore();
+
+        var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        var bytesPerLine = canvas.width / 8;
+        var height = canvas.height;
+        var xL = bytesPerLine & 0xff;
+        var xH = (bytesPerLine >> 8) & 0xff;
+        var yL = height & 0xff;
+        var yH = (height >> 8) & 0xff;
+
+        var header = [0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH];
+        var raster = new Uint8Array(header.length + bytesPerLine * height);
+        raster.set(header, 0);
+
+        for (var y = 0; y < height; y++) {
+          for (var x = 0; x < bytesPerLine; x++) {
+            var byteVal = 0;
+            for (var bit = 0; bit < 8; bit++) {
+              var px = (y * canvas.width + x * 8 + bit) * 4;
+              var gray = 0.299 * imgData[px] + 0.587 * imgData[px + 1] + 0.114 * imgData[px + 2];
+              if (gray < 210) {
+                byteVal |= (1 << (7 - bit));
+              }
+            }
+            raster[header.length + y * bytesPerLine + x] = byteVal;
+          }
+        }
+        return raster;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function buildReceiptText(includeHeaderText) {
+      var shift = document.getElementById("shift").value;
+      var noTrans = document.getElementById("noTrans").value;
+      var waktu = document.getElementById("waktu").value;
+      var pompa = document.getElementById("pompa").value;
+      var produk = document.getElementById("produk").value;
+      var harga = document.getElementById("harga").value;
+      var volume = document.getElementById("volume").value;
+      var total = document.getElementById("total").value;
+      var operator = document.getElementById("operator").value;
+      var cash = document.getElementById("cash").value;
+      var plat = document.getElementById("plat").value || "-";
+      var odometer = document.getElementById("odometer").value || "-";
+
+      var lines = [];
+      if (includeHeaderText) {
+        lines.push("          PERTAMINA");
+      }
+      lines.push(
+        "           4458115",
+        "      SPBU DS. NGABENREJO",
+        "  DS. NGABENREJO KEC. GROBOGAN",
+        "Shift: " + shift + "      No.Trans: " + noTrans,
+        "Waktu: " + waktu,
+        "--------------------------------",
+        "Pulau/Pompa :" + pompa,
+        "Nama Produk :" + produk,
+        "Harga/Liter :" + harga,
+        "Volume      :" + volume,
+        "Total Harga :" + total,
+        "Operator    :" + operator,
+        "--------------------------------",
+        "CASH",
+        cash.padStart(32, " "),
+        "--------------------------------",
+        "No. plat    :" + plat,
+        "Odometer    :" + odometer,
+        "\n\n\n"
+      );
+      return lines.join("\n");
+    }
+
+    async function printBluetooth() {
+      if (!navigator.bluetooth) {
+        showToast("Browser tidak mendukung Web Bluetooth. Gunakan Chrome Android atau Print Manual.", "error");
+        return;
+      }
+
+      try {
+        showToast("Mencari printer Bluetooth...");
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            "000018f0-0000-1000-8000-00805f9b34fb",
+            "0000ff00-0000-1000-8000-00805f9b34fb",
+            "e7810a71-73ae-499d-8c15-faa9aef0c3f2"
+          ]
+        });
+
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        let characteristic = null;
+
+        for (const service of services) {
+          const chars = await service.getCharacteristics();
+          for (const char of chars) {
+            if (char.properties.write || char.properties.writeWithoutResponse) {
+              characteristic = char;
+              break;
+            }
+          }
+          if (characteristic) break;
+        }
+
+        if (!characteristic) {
+          throw new Error("Karakteristik print tidak ditemukan pada perangkat ini.");
+        }
+
+        const encoder = new TextEncoder();
+        const initCmd = new Uint8Array([0x1b, 0x40]); // ESC @
+        const centerCmd = new Uint8Array([0x1b, 0x61, 0x01]); // ESC a 1
+        const leftCmd = new Uint8Array([0x1b, 0x61, 0x00]); // ESC a 0
+        const logoBytes = getLogoEscPosBytes();
+        const textBytes = encoder.encode(buildReceiptText(!logoBytes));
+
+        let payloadParts = [initCmd];
+        if (logoBytes) {
+          payloadParts.push(centerCmd, logoBytes, leftCmd);
+        }
+        payloadParts.push(textBytes);
+
+        let totalLen = payloadParts.reduce((sum, arr) => sum + arr.length, 0);
+        let data = new Uint8Array(totalLen);
+        let offset = 0;
+        for (const part of payloadParts) {
+          data.set(part, offset);
+          offset += part.length;
+        }
+
+        const chunkSize = 20;
+        for (let i = 0; i < data.length; i += chunkSize) {
+          const chunk = data.slice(i, i + chunkSize);
+          if (characteristic.properties.writeWithoutResponse) {
+            await characteristic.writeValueWithoutResponse(chunk);
+          } else {
+            await characteristic.writeValue(chunk);
+          }
+          await new Promise(resolve => setTimeout(resolve, 15));
+        }
+
+        showToast("Nota & logo berhasil dikirim ke printer Bluetooth!", "success");
+      } catch (err) {
+        showToast("Bluetooth print gagal: " + (err.message || err), "error");
+      }
+    }
+  </script>
+</body>
+</html>
